@@ -1,0 +1,13 @@
+{
+  "name": "netlify-quiz-coin",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@netlify/functions": "^2.0.0",
+    "@netlify/blobs": "^6.0.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

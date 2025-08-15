@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo — Coins with Netlify Functions</title>
+  <style>
+    body{font-family: system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px;}
+    input, button{padding: 10px; font-size: 16px; margin: 6px 0;}
+    .row{display:flex; gap:8px; flex-wrap:wrap}
+    .row>*{flex:1 1 240px}
+    .muted{color:#666}
+    .card{border:1px solid #ddd; border-radius:12px; padding:16px; margin:12px 0}
+  </style>
+</head>
+<body>
+  <h1>Demo Coins — Netlify Functions + Blobs</h1>
+  <p class="muted">• Server xác thực mã ký số SV1 (ECDSA).<br>• Lưu số dư và serial đã dùng trên <b>Netlify Blobs</b> (server).<br>• Client chỉ gọi API; không thể tự sửa số dư.</p>
+
+  <div class="card">
+    <h3>Thiết bị/Người dùng (TAG)</h3>
+    <div class="row">
+      <input id="tag" placeholder="TAG (ví dụ 8 ký tự)" />
+      <button id="btnLoad">Tải số dư</button>
+    </div>
+    <div id="bal" class="muted">Số dư: —</div>
+  </div>
+
+  <div class="card">
+    <h3>Nạp coin (SV1. ký số)</h3>
+    <input id="code" placeholder="Dán mã SV1.P.S" style="width:100%">
+    <div class="row">
+      <button id="btnRedeem">Nạp</button>
+    </div>
+    <div id="redeemMsg" class="muted"></div>
+  </div>
+
+  <div class="card">
+    <h3>Trừ coin (server)</h3>
+    <div class="row">
+      <input id="spendAmt" type="number" min="1" step="1" placeholder="Số coin cần trừ">
+      <button id="btnSpend">Trừ</button>
+    </div>
+    <div id="spendMsg" class="muted"></div>
+  </div>
+
+<script type="module">
+async function apiGet(path){
+  const r = await fetch(path, { headers:{'cache-control':'no-store'} });
+  return r.json();
+}
+async function apiPost(path, data){
+  const r = await fetch(path, { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(data) });
+  return r.json();
+}
+
+const tagEl = document.getElementById('tag');
+const balEl = document.getElementById('bal');
+const codeEl = document.getElementById('code');
+const redeemMsg = document.getElementById('redeemMsg');
+const spendAmtEl = document.getElementById('spendAmt');
+const spendMsg = document.getElementById('spendMsg');
+
+document.getElementById('btnLoad').onclick = async ()=>{
+  const tag = tagEl.value.trim();
+  if(!tag){ alert('Nhập TAG'); return; }
+  const res = await apiGet(`/api/balance?tag=${encodeURIComponent(tag)}`);
+  balEl.textContent = 'Số dư: ' + (res.balance ?? 0);
+};
+
+document.getElementById('btnRedeem').onclick = async ()=>{
+  const tag = tagEl.value.trim();
+  const code = codeEl.value.trim();
+  if(!tag || !code){ alert('Nhập TAG và mã'); return; }
+  redeemMsg.textContent = 'Đang nạp...';
+  const res = await apiPost('/api/redeem', { tag, code });
+  if(res.ok){
+    redeemMsg.textContent = `+${res.added} coin | Số dư mới: ${res.balance}`;
+    balEl.textContent = 'Số dư: ' + res.balance;
+  }else{
+    redeemMsg.textContent = `Lỗi: ${res.error || 'FAIL'} ${res.reason ? '('+res.reason+')' : ''}`;
+  }
+};
+
+document.getElementById('btnSpend').onclick = async ()=>{
+  const tag = tagEl.value.trim();
+  const amt = Number(spendAmtEl.value || 0);
+  if(!tag || !amt){ alert('Nhập TAG và số coin cần trừ'); return; }
+  spendMsg.textContent = 'Đang trừ...';
+  const res = await apiPost('/api/spend', { tag, amt });
+  if(res.ok){
+    spendMsg.textContent = `- ${res.spent} coin | Số dư mới: ${res.balance}`;
+    balEl.textContent = 'Số dư: ' + res.balance;
+  }else{
+    spendMsg.textContent = `Lỗi: ${res.error || 'FAIL'} (balance=${res.balance ?? '?'})`;
+  }
+};
+</script>
+</body>
+</html>
